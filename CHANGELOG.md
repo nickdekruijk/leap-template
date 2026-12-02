@@ -5,6 +5,17 @@ All notable changes to `nickdekruijk/leap-template` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.4] - 2026-12-02
+
+The title of the search results page joins the term and the site name with a hyphen, like
+`documentTitle()` in Leap 1.24.1. An existing site gets this by running `leap:template`
+again; it is `app/Providers/HeadServiceProvider.php`.
+
+### Changed
+
+- **Search results title with a hyphen.** `Search results for “x” - Acme` (translated on a
+  Dutch site) instead of an em dash.
+
 ## [2.7.3] - 2026-11-25
 
 "Show heading in navigation" on a text section gives a link that works. An existing site

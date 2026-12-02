@@ -137,7 +137,7 @@ class HeadServiceProvider extends ServiceProvider
                     ? __('Search results for “:term”', ['term' => $data['searchTerm']])
                     : __('Search');
 
-                Head::title($title.' — '.config('app.name'))->robots('noindex, follow');
+                Head::title($title.' - '.config('app.name'))->robots('noindex, follow');
             }
 
             if ($image = static::socialImage($page)) {
