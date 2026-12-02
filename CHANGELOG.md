@@ -5,6 +5,17 @@ All notable changes to `nickdekruijk/leap-template` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.5] - 2026-12-02
+
+`tests/Feature/SeoTest.php` of the scaffold expected the old em dash in `documentTitle()` and
+fails from Leap 1.24.1. An existing site with that test fixes it the same way: two strings,
+`'Over ons - Acme'` and `'Home - Acme'`.
+
+### Fixed
+
+- **SeoTest expects the hyphen of Leap 1.24.1.** The scaffolded suite failed on the two
+  `documentTitle()` assertions.
+
 ## [2.7.4] - 2026-12-02
 
 The title of the search results page joins the term and the site name with a hyphen, like

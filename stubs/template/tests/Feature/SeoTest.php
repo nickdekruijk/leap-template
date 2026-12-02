@@ -24,7 +24,7 @@ class SeoTest extends TestCase
         $page = new Page;
         $page->title = 'Over ons';
 
-        $this->assertSame('Over ons — Acme', $page->documentTitle());
+        $this->assertSame('Over ons - Acme', $page->documentTitle());
     }
 
     public function test_document_title_uses_a_custom_html_title_verbatim(): void
@@ -55,7 +55,7 @@ class SeoTest extends TestCase
         $page->setTranslations('html_title', ['en' => 'EN only title']); // nl is empty
 
         // The empty nl html_title must fall through to the page title, not the en one.
-        $this->assertSame('Home — Acme', $page->documentTitle());
+        $this->assertSame('Home - Acme', $page->documentTitle());
     }
 
     /**
