@@ -867,6 +867,23 @@ class TemplateCommand extends Command
             ];
         }
 
+        if (file_exists($provider = base_path('app/Providers/AppServiceProvider.php'))) {
+            $secured = str_contains((string) file_get_contents($provider), 'withSecuredEncoding');
+            $checks[] = [
+                'Markdown mail escaping',
+                $secured,
+                'php artisan leap:template adds Markdown::withSecuredEncoding() to AppServiceProvider, or a name typed into a form can become a link in a mail',
+            ];
+
+            if ($secured) {
+                $checks[] = [
+                    'Laravel '.self::SECURED_MARKDOWN_SINCE.' or later for that escaping',
+                    self::securedMarkdownWorksOn($this->laravel->version()),
+                    'composer update laravel/framework: on '.$this->laravel->version().' the escaping can be bypassed, and does nothing once views are cached',
+                ];
+            }
+        }
+
         if ($missing = $this->missingFrontendPackages()) {
             $checks[] = ['frontend packages', false, 'composer require '.implode(' ', $missing)];
         } else {
@@ -968,6 +985,9 @@ class TemplateCommand extends Command
         );
 
         $this->registerHeadServiceProvider();
+
+        // Form input in Markdown mail stays text, not links
+        $this->secureMarkdownMail();
 
         // The rest is genuinely optional: the site stands without it.
         $this->copyOrReplace('database/seeders/PageSeeder.php', 'PageSeeder', 'Sample content: a home page and a few children, in every locale. Delete once the site has its own.');
@@ -1176,6 +1196,118 @@ class TemplateCommand extends Command
             file_put_contents($path, $patched);
             $this->info('Registered HeadServiceProvider in bootstrap/providers.php');
         }
+    }
+
+    /**
+     * The first Laravel release in which Markdown::withSecuredEncoding() does what it says.
+     * Before it the switch could be bypassed with a backslash, did nothing once the views
+     * were cached (GHSA-5xc4-gpwg-p8wq) and let quotes break out of an attribute such as a
+     * button URL (GHSA-58jq-583v-r2jw).
+     */
+    public const SECURED_MARKDOWN_SINCE = '13.44.1';
+
+    /**
+     * Whether Markdown::withSecuredEncoding() is sound on this Laravel version.
+     */
+    public static function securedMarkdownWorksOn(string $version): bool
+    {
+        return version_compare($version, self::SECURED_MARKDOWN_SINCE, '>=');
+    }
+
+    /**
+     * Turn on Markdown::withSecuredEncoding() in AppServiceProvider::boot().
+     *
+     * A Markdown mail writes {{ $name }} into Markdown, and Blade escapes HTML, not
+     * Markdown. A name like "[Win](https://...)" typed into a public form therefore
+     * becomes a real link, in a mail that often goes to whatever address the visitor
+     * filled in, with the site as the sender. The switch escapes Markdown as well.
+     *
+     * No-op when the provider is missing or already has the call. A provider without a
+     * boot() it can find is left alone, with a line on what to add.
+     */
+    protected function secureMarkdownMail(): void
+    {
+        $path = base_path('app/Providers/AppServiceProvider.php');
+        if (! file_exists($path)) {
+            return;
+        }
+
+        $contents = (string) file_get_contents($path);
+        if (str_contains($contents, 'withSecuredEncoding')) {
+            return;
+        }
+
+        $patched = $this->patchedAppServiceProvider($contents);
+        if ($patched === null) {
+            $this->warn('app/Providers/AppServiceProvider.php has no boot() this can read: add Illuminate\Mail\Markdown::withSecuredEncoding() to it yourself, or a name typed into a form can become a link in a mail.');
+
+            return;
+        }
+
+        if (! $this->auto(
+            'Escape form input in Markdown mail?',
+            true,
+            'Markdown::withSecuredEncoding() in AppServiceProvider: without it a name typed into a form can become a link in a mail sent as this site.',
+        )) {
+            return;
+        }
+
+        if ($this->updateFile($path, fn (): string => $patched)) {
+            $this->info('Turned on Markdown::withSecuredEncoding() in AppServiceProvider');
+        }
+
+        if (! self::securedMarkdownWorksOn($this->laravel->version())) {
+            $this->warn('Laravel '.$this->laravel->version().' does not escape Markdown mail reliably yet: composer update laravel/framework to '.self::SECURED_MARKDOWN_SINCE.' or later.');
+        }
+    }
+
+    /**
+     * AppServiceProvider with the switch as the first statement of boot(), replacing the
+     * `//` placeholder of a fresh app, and the import added. Null when boot() is not found.
+     */
+    protected function patchedAppServiceProvider(string $contents): ?string
+    {
+        // Another class already answers to Markdown here: call the mail one by its full name.
+        $imported = preg_match('/^use\s+Illuminate\\\\Mail\\\\Markdown;/m', $contents) === 1;
+        $clash = ! $imported && preg_match('/^use\s+[^;]*\\\\Markdown;/m', $contents) === 1;
+        $class = $clash ? '\Illuminate\Mail\Markdown' : 'Markdown';
+
+        $call = "\n        // Escape Markdown in what {{ }} writes into a Markdown mail, so a name typed into a"
+            ."\n        // form cannot become a link in a mail sent as this site."
+            ."\n        {$class}::withSecuredEncoding();";
+
+        $patched = preg_replace(
+            '/(public\s+function\s+boot\(\)(?:\s*:\s*void)?\s*\{)(?:\s*\/\/[ \t]*(?=\n\s*\}))?/',
+            '$1'.str_replace('\\', '\\\\', $call),
+            $contents,
+            1,
+            $count,
+        );
+
+        if ($patched === null || $count === 0) {
+            return null;
+        }
+
+        if ($imported || $clash) {
+            return $patched;
+        }
+
+        // In alphabetical order among the imports, the way Pint would put it.
+        $import = 'use Illuminate\Mail\Markdown;';
+        preg_match_all('/^use\s+[^;(]+;$/m', $patched, $uses, PREG_OFFSET_CAPTURE);
+        foreach ($uses[0] as [$line, $offset]) {
+            if (strcmp($line, $import) > 0) {
+                return substr_replace($patched, $import."\n", $offset, 0);
+            }
+        }
+
+        if ($last = end($uses[0])) {
+            $offset = $last[1] + strlen($last[0]);
+
+            return substr_replace($patched, "\n".$import, $offset, 0);
+        }
+
+        return preg_replace('/^(namespace\s+[^;]+;)$/m', "$1\n\n".$import, $patched, 1);
     }
 
     /**

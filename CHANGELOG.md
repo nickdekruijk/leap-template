@@ -5,6 +5,28 @@ All notable changes to `nickdekruijk/leap-template` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.0] - 2026-12-03
+
+`leap:template` turns on `Markdown::withSecuredEncoding()` in `AppServiceProvider`, so form
+input in a Markdown mail stays text. `leap:template --diff` says when it is off, or on but on
+a Laravel older than 13.44.1. An existing site gets the line by running `leap:template`
+again, or by adding it to `boot()` by hand. Check first whether the site writes Markdown
+from the admin or the settings into a mail with `{{ }}`: links in that text turn into plain
+text once the switch is on, so echo such a field with `{!! !!}` instead.
+
+### Added
+
+- **Form input in Markdown mail is escaped as Markdown.** A Markdown mail writes
+  `{{ $name }}` into Markdown, and Blade escapes HTML, not Markdown. A name like
+  `[Win](https://...)` typed into a public form became a real link, in a mail that often
+  goes to an address the visitor filled in, with the site as the sender. The installer
+  asks to add `Markdown::withSecuredEncoding()` as the first line of `boot()`, with the
+  import, and leaves a provider alone that already has it.
+- **`--diff` checks the switch and the Laravel version under it.** Below 13.44.1 the
+  switch can be bypassed with a backslash, does nothing once the views are cached
+  (GHSA-5xc4-gpwg-p8wq) and lets quotes break out of an attribute such as a button URL
+  (GHSA-58jq-583v-r2jw). The installer warns about the version as well.
+
 ## [2.7.5] - 2026-12-02
 
 `tests/Feature/SeoTest.php` of the scaffold expected the old em dash in `documentTitle()` and
