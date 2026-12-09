@@ -1,6 +1,7 @@
 {
     "4 oh 4": "4 oh 4",
-    ":count result for “:term”|:count results for “:term”": ":count résultat pour « :term »|:count résultats pour « :term »",
+    ":count result for “:term”": ":count résultat pour « :term »",
+    ":count results for “:term”": ":count résultats pour « :term »",
     "All": "Tout",
     "Always allow": "Toujours autoriser",
     "Back": "Retour",

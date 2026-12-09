@@ -1,6 +1,7 @@
 {
     "4 oh 4": "4 oh 4",
-    ":count result for “:term”|:count results for “:term”": ":count resultaat voor ‘:term’|:count resultaten voor ‘:term’",
+    ":count result for “:term”": ":count resultaat voor ‘:term’",
+    ":count results for “:term”": ":count resultaten voor ‘:term’",
     "All": "Alles",
     "Always allow": "Altijd toestaan",
     "Back": "Terug",

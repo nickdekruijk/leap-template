@@ -5,6 +5,40 @@ All notable changes to `nickdekruijk/leap-template` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.1] - 2026-12-09
+
+Three fixes found while updating the demo. What an existing site does for each:
+
+- The count on the search results page: run `leap:template` again for
+  `resources/views/search.blade.php`, and add the two new keys to each `lang/xx.json`.
+  `leap:template --diff` lists them with their translation. The old key with the `|` can go.
+- The excerpt under a search result: run `leap:template` again for
+  `app/Support/SiteSearch.php`, or change the `'excerpt'` line by hand.
+- Leap images: run `leap:template` again, or add `'images' => ['enabled' => true]` to
+  `config/leap.php` by hand. Check afterwards with `leap:template --diff`.
+
+### Fixed
+
+- **The result count on an English site came out in the fallback language.**
+  `trans_choice()` takes the fallback locale's line when the current locale has no
+  translation, and English, the source language, has none. With `app.fallback_locale = nl`
+  the page read "10 resultaten voor ‘section’" under an English heading. The count is now
+  two keys under `__()`, which has no such fallback, so it works without a `lang/en.json`.
+  A test keeps `trans_choice()` out of the stubs.
+- **A search result showed the raw HTML of an intro.** The excerpt was the description or
+  intro cut at 120 characters, markup included, and the view escapes it, so a link showed
+  up as `<a href="/features/sections/options">Se...`. It is now reduced to plain text, tags
+  out and entities decoded, before it is shortened. The popup and the results page both
+  read it.
+- **`leap:template` left Leap images off on a config published before Leap had them.**
+  Without an `'images'` section there was nothing to flip, so every
+  `<x-leap::responsive-image>` kept serving the original. The installer now adds a small
+  section with only `'enabled' => true`; Leap fills in the rest from its own config.
+- **`leap:template --diff` ticked leap.images while it was off.** It read the text of the
+  config file, found no `false` there and called it done. It now asks for the value the
+  site runs with, `config('leap.images.enabled')`, and also says when
+  `nickdekruijk/imageresize` is still installed. The installer warns about that as well.
+
 ## [2.8.0] - 2026-12-03
 
 `leap:template` turns on `Markdown::withSecuredEncoding()` in `AppServiceProvider`, so form

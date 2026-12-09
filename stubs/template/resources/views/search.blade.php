@@ -20,7 +20,12 @@
 
                 @if (strlen(App\Support\SiteSearch::term($searchTerm)) >= 2)
                     @if ($results->total())
-                        <p class="search-page-count">{{ trans_choice(':count result for “:term”|:count results for “:term”', $results->total(), ['term' => $searchTerm]) }}</p>
+                        {{-- Two keys rather than one trans_choice, which shows the fallback locale's
+                             line when the current locale has no translation, and English, the
+                             source language, has none. --}}
+                        <p class="search-page-count">{{ $results->total() === 1
+                            ? __(':count result for “:term”', ['count' => 1, 'term' => $searchTerm])
+                            : __(':count results for “:term”', ['count' => $results->total(), 'term' => $searchTerm]) }}</p>
 
                         <ul class="search-results">
                             @foreach ($results as $result)

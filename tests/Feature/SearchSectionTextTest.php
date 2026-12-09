@@ -220,6 +220,48 @@ class SearchSectionTextTest extends TestCase
     }
 
     /**
+     * The excerpt under a result is shown as text, so the markup of an intro came out as
+     * "<a href="/features/sections/options">Se..." on the page. It is reduced to its words
+     * before it is shortened, so the limit cannot cut a tag or an entity in half either.
+     */
+    public function test_an_excerpt_is_text(): void
+    {
+        $excerpt = $this->excerpt('<p>Tagged, so a <a href="/features/sections/options">fixed row</a> can pick it out &amp; more&nbsp;text</p>');
+
+        $this->assertSame('Tagged, so a fixed row can pick it out & more text', $excerpt);
+    }
+
+    public function test_a_long_excerpt_is_shortened_as_text(): void
+    {
+        $html = '<p>'.str_repeat('Lorem ipsum dolor sit amet. ', 3).'See <a href="/features/sections/options">Section options</a> for the rest &amp; more.</p>';
+
+        $excerpt = $this->excerpt($html);
+
+        $this->assertStringNotContainsString('<', $excerpt);
+        $this->assertStringNotContainsString('&amp;', $excerpt);
+        $this->assertStringContainsString('See Section options', $excerpt);
+        $this->assertStringEndsWith('...', $excerpt);
+    }
+
+    private function excerpt(string $description): string
+    {
+        $item = new class extends Model
+        {
+            public string $html = '';
+
+            public function metaDescription(): string
+            {
+                return $this->html;
+            }
+        };
+        $item->html = $description;
+
+        $search = (new \ReflectionClass(SiteSearch::class))->newInstanceWithoutConstructor();
+
+        return (new ReflectionMethod(SiteSearch::class, 'excerpt'))->invoke($search, $item);
+    }
+
+    /**
      * @return array<int, string>
      */
     private function titles(Model $model, string $term, string $locale = 'nl'): array

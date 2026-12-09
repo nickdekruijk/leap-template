@@ -115,10 +115,22 @@ class SiteSearch
         return [
             'title' => (string) $item->getTranslation('title', $locale, false),
             'url' => $url,
-            'excerpt' => Str::limit($item->metaDescription(), 120),
+            'excerpt' => $this->excerpt($item),
             'label' => $label,
             'score' => $this->relevance($item, $term, $locale),
         ];
+    }
+
+    /**
+     * The line under a result. The lists print it as text, so the markup of an intro
+     * would show up as markup: reduced to its words first, and only then shortened, so
+     * the limit never cuts through a tag or an entity.
+     *
+     * @param  Model&Content  $item
+     */
+    private function excerpt(Model $item): string
+    {
+        return Str::limit($this->plainText($item->metaDescription()), 120);
     }
 
     /**

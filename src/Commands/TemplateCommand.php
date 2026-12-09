@@ -833,10 +833,21 @@ class TemplateCommand extends Command
                 'uncomment leap.tinymce.options.content_css — rich text in the admin does not match the site',
             ];
 
+            // The value the site runs with, not the text in the file: a config published
+            // before Leap had images has no section to read, and was given a tick for it
+            // while every image went out at full size.
             $checks[] = [
                 'leap.images',
-                $this->imagesDisabledAt() === null,
-                'set leap.images.enabled — every image the template renders is served at full size until it is on',
+                (bool) config('leap.images.enabled'),
+                "php artisan leap:template turns it on, or add 'images' => ['enabled' => true] to config/leap.php. Until then every image the template renders is served at full size",
+            ];
+        }
+
+        if ($this->imageresizeInstalled()) {
+            $checks[] = [
+                'nickdekruijk/imageresize',
+                false,
+                'composer remove nickdekruijk/imageresize, once the views use <x-leap::responsive-image>: it answers image URLs alongside leap.images',
             ];
         }
 
@@ -1388,10 +1399,29 @@ class TemplateCommand extends Command
      * Only the master switch: the widths the template asks for are the shipped
      * defaults. No-op when the leap config isn't published, or when it has already
      * been answered either way.
+     *
+     * A config published before Leap had images has no section to flip. It gets a
+     * small one with only the switch, since Leap merges its own config into the
+     * published one key by key and fills in the rest.
      */
     protected function enableImages(): void
     {
         $config = base_path('config/leap.php');
+
+        if (! file_exists($config)) {
+            return;
+        }
+
+        if ($this->imageresizeInstalled()) {
+            $this->warn('nickdekruijk/imageresize is still installed and answers image URLs alongside leap.images. Remove it once the views use <x-leap::responsive-image>.');
+        }
+
+        if (! array_key_exists('images', (array) include $config)) {
+            $this->addImagesSection($config);
+
+            return;
+        }
+
         $at = $this->imagesDisabledAt();
 
         if ($at === null) {
@@ -1434,6 +1464,75 @@ class TemplateCommand extends Command
         $at = strpos($contents, self::IMAGES_OFF, $section);
 
         return $at !== false && $at - $section < 600 ? $at : null;
+    }
+
+    private const IMAGES_SECTION = <<<'PHP'
+
+            /*
+            |--------------------------------------------------------------------------
+            | images
+            |--------------------------------------------------------------------------
+            |
+            | Added by leap:template. Only the master switch: route, disk and widths
+            | come from Leap's own config, which Leap merges into this one key by key.
+            | Without it <x-leap::responsive-image> serves every image at full size.
+            |
+            */
+            'images' => [
+                'enabled' => true,
+            ],
+
+        PHP;
+
+    /**
+     * Add an images section that turns the feature on, as the last key of the config.
+     */
+    protected function addImagesSection(string $config): void
+    {
+        $contents = (string) file_get_contents($config);
+
+        if (! preg_match('/\n\];\s*\z/', $contents, $match, PREG_OFFSET_CAPTURE)) {
+            $this->warn("config/leap.php does not end the way it was published, so leap.images was not turned on. Add 'images' => ['enabled' => true] to it by hand.");
+
+            return;
+        }
+
+        $written = $this->updateFile($config, function (string $contents) use ($match): string {
+            $head = rtrim(substr($contents, 0, $match[0][1]));
+
+            // The key before it may be written without a trailing comma.
+            if (! str_ends_with($head, ',') && ! str_ends_with($head, '[')) {
+                $head .= ',';
+            }
+
+            return $head."\n".self::IMAGES_SECTION."\n];\n";
+        });
+
+        if ($written) {
+            $this->info('Enabled leap.images in a new section of config/leap.php');
+        }
+    }
+
+    /**
+     * Is the package leap.images replaces still part of the project? Asked of
+     * composer.json as well as vendor/, so a require that was never installed counts,
+     * and so does an install that composer.json no longer mentions.
+     */
+    protected function imageresizeInstalled(): bool
+    {
+        $package = 'nickdekruijk/imageresize';
+
+        if (is_dir(base_path('vendor/'.$package))) {
+            return true;
+        }
+
+        if (! file_exists($composer = base_path('composer.json'))) {
+            return false;
+        }
+
+        $json = json_decode((string) file_get_contents($composer), true);
+
+        return isset($json['require'][$package]) || isset($json['require-dev'][$package]);
     }
 
     /**
