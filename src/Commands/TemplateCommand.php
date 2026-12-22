@@ -879,7 +879,19 @@ class TemplateCommand extends Command
         }
 
         if (file_exists($provider = base_path('app/Providers/AppServiceProvider.php'))) {
-            $secured = str_contains((string) file_get_contents($provider), 'withSecuredEncoding');
+            $contents = (string) file_get_contents($provider);
+            $visited = str_contains($contents, 'filesystems.disks.public.url');
+
+            // The config is asked last: once the line is in, it has already changed the answer.
+            if ($visited || $this->publicDiskFollowsAppUrl()) {
+                $checks[] = [
+                    'files follow the visited address',
+                    $visited,
+                    'php artisan leap:template adds '.self::VISITED_ADDRESS.' to AppServiceProvider, or an svg is missing on any address other than APP_URL',
+                ];
+            }
+
+            $secured = str_contains($contents, 'withSecuredEncoding');
             $checks[] = [
                 'Markdown mail escaping',
                 $secured,
@@ -996,6 +1008,9 @@ class TemplateCommand extends Command
         );
 
         $this->registerHeadServiceProvider();
+
+        // An svg comes from the address the site is visited at, not from APP_URL
+        $this->serveFilesFromVisitedAddress();
 
         // Form input in Markdown mail stays text, not links
         $this->secureMarkdownMail();
@@ -1287,19 +1302,9 @@ class TemplateCommand extends Command
             ."\n        // form cannot become a link in a mail sent as this site."
             ."\n        {$class}::withSecuredEncoding();";
 
-        $patched = preg_replace(
-            '/(public\s+function\s+boot\(\)(?:\s*:\s*void)?\s*\{)(?:\s*\/\/[ \t]*(?=\n\s*\}))?/',
-            '$1'.str_replace('\\', '\\\\', $call),
-            $contents,
-            1,
-            $count,
-        );
+        $patched = $this->firstInBoot($contents, $call);
 
-        if ($patched === null || $count === 0) {
-            return null;
-        }
-
-        if ($imported || $clash) {
+        if ($patched === null || $imported || $clash) {
             return $patched;
         }
 
@@ -1319,6 +1324,100 @@ class TemplateCommand extends Command
         }
 
         return preg_replace('/^(namespace\s+[^;]+;)$/m', "$1\n\n".$import, $patched, 1);
+    }
+
+    /**
+     * $code at the start of boot(), replacing the `//` placeholder of a fresh
+     * app. Null when boot() is not found.
+     */
+    protected function firstInBoot(string $contents, string $code): ?string
+    {
+        if (! preg_match(
+            '/public\s+function\s+boot\(\)(?:\s*:\s*void)?\s*\{(\s*\/\/[ \t]*(?=\n\s*\}))?/',
+            $contents,
+            $match,
+            PREG_OFFSET_CAPTURE,
+        )) {
+            return null;
+        }
+
+        $end = $match[0][1] + strlen($match[0][0]);
+        $rest = substr($contents, $end);
+        $before = substr($contents, 0, $end - strlen($match[1][0] ?? ''));
+
+        // An empty line before whatever boot() already did
+        return $before.$code.(preg_match('/^\s*\}/', $rest) ? '' : "\n").$rest;
+    }
+
+    /**
+     * The line that makes the public disk follow the request.
+     */
+    private const VISITED_ADDRESS = "config(['filesystems.disks.public.url' => url('storage')]);";
+
+    /**
+     * Whether the public disk is still addressed through APP_URL, the way Laravel ships it.
+     * A bucket, a CDN or a relative address was chosen on purpose and is left alone.
+     */
+    protected function publicDiskFollowsAppUrl(): bool
+    {
+        return config('filesystems.disks.public.driver') === 'local'
+            && config('filesystems.disks.public.url') === rtrim((string) config('app.url'), '/').'/storage';
+    }
+
+    /**
+     * Let the public disk follow the address the site is visited at, in
+     * AppServiceProvider::boot().
+     *
+     * A file leap does not resize, such as an svg, is served by the address of its disk,
+     * and Laravel builds that from APP_URL. A new site is usually looked at on a test
+     * address while APP_URL already names the domain it will launch on, which still leads
+     * to the old site: every svg is a 404 there, and nothing shows it locally. Outside a
+     * request url() answers with APP_URL, so a queued mail or a command sees no change.
+     *
+     * No-op when the provider is missing, already sets the address, or the disk is not the
+     * one Laravel ships. A provider without a boot() it can find is left alone, with a line
+     * on what to add.
+     */
+    protected function serveFilesFromVisitedAddress(): void
+    {
+        $path = base_path('app/Providers/AppServiceProvider.php');
+        if (! file_exists($path)) {
+            return;
+        }
+
+        $contents = (string) file_get_contents($path);
+        if (str_contains($contents, 'filesystems.disks.public.url') || ! $this->publicDiskFollowsAppUrl()) {
+            return;
+        }
+
+        $patched = $this->patchedForVisitedAddress($contents);
+        if ($patched === null) {
+            $this->warn('app/Providers/AppServiceProvider.php has no boot() this can read: add '.self::VISITED_ADDRESS.' to it yourself, or an svg is missing on any address other than APP_URL.');
+
+            return;
+        }
+
+        if (! $this->auto(
+            'Serve files from the address the site is visited at?',
+            true,
+            'One line in AppServiceProvider: without it an svg comes from APP_URL, and is missing on a test address while that domain still leads to the old site.',
+        )) {
+            return;
+        }
+
+        if ($this->updateFile($path, fn (): string => $patched)) {
+            $this->info('Files on the public disk follow the address the site is visited at');
+        }
+    }
+
+    /**
+     * AppServiceProvider with that line in boot(). Null when boot() is not found.
+     */
+    protected function patchedForVisitedAddress(string $contents): ?string
+    {
+        return $this->firstInBoot($contents, "\n        // Files that are not resized, such as an svg, come from the address the site is"
+            ."\n        // visited at. APP_URL may still lead to another server, as it does before a launch."
+            ."\n        ".self::VISITED_ADDRESS);
     }
 
     /**
@@ -2307,8 +2406,8 @@ class TemplateCommand extends Command
      * `@minifyStylesheet` and leaves it in the page as text, so the site would render
      * without a stylesheet rather than fail.
      *
-     * laravel/head is pinned to ^0.3.0 rather than left open: it is a pre-1.0 package,
-     * so a 0.4 is free to rename the fluent methods the copied HeadServiceProvider and
+     * laravel/head is pinned to ^0.4.0 rather than left open: it is a pre-1.0 package,
+     * so a 0.5 is free to rename the fluent methods the copied HeadServiceProvider and
      * PageController call. A generated project keeps the files it was given, so the bump
      * is a deliberate one, with a stub update where it needs one, never a surprise on
      * composer update.
@@ -2318,7 +2417,7 @@ class TemplateCommand extends Command
     protected function frontendPackages(): array
     {
         return [
-            'laravel/head:^0.3.0' => 'the document <head>, Open Graph and JSON-LD',
+            'laravel/head:^0.4.0' => 'the document <head>, Open Graph and JSON-LD',
             'nickdekruijk/minify:^5.0' => 'SCSS compilation and JS bundling',
             'nickdekruijk/settings' => 'admin-editable settings + footer',
             'nickdekruijk/vanilla-slider' => 'carousel',

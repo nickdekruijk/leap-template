@@ -5,6 +5,32 @@ All notable changes to `nickdekruijk/leap-template` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.2] - 2026-12-22
+
+What an existing site does:
+
+- Files on the visited address: run `leap:template` again, or add
+  `config(['filesystems.disks.public.url' => url('storage')]);` to `boot()` in
+  `AppServiceProvider` by hand. `leap:template --diff` says when it is missing.
+- `laravel/head` 0.4: `leap:template` leaves an installed `laravel/head` alone, so move over
+  with `composer require laravel/head:^0.4`. No stub changed.
+
+### Changed
+
+- **New installs get `laravel/head` 0.4.** It was pinned to `^0.3.0`. The scaffolded pages
+  render the same `<head>` on 0.3 and on 0.4.
+
+### Fixed
+
+- **An svg was missing on any address other than `APP_URL`.** Leap does not resize an svg, so
+  `<x-leap::responsive-image>` and `$media->url()` give the address of the public disk, and
+  Laravel builds that from `APP_URL`. A new site is usually looked at on a test address while
+  `APP_URL` already names the domain it will launch on, which still leads to the old site, so
+  every svg there was a 404, and the `og:image` with it. Locally nothing showed it. The
+  installer asks to add one line to `boot()` that lets the disk follow the request, and leaves
+  a disk alone that has an address of its own, such as a bucket or a CDN. Outside a request,
+  in a command or a queued mail, `APP_URL` is still what counts.
+
 ## [2.8.1] - 2026-12-09
 
 Three fixes found while updating the demo. What an existing site does for each:

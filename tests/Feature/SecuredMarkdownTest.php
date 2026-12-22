@@ -54,6 +54,9 @@ class SecuredMarkdownTest extends TestCase
 
         $this->buildTempApp();
         mkdir($this->temp.'/app/Providers', 0777, true);
+
+        // An address of its own, so the installer has nothing to ask about it (VisitedAddressTest)
+        config(['filesystems.disks.public.url' => '/storage']);
     }
 
     protected function tearDown(): void
@@ -162,7 +165,7 @@ class SecuredMarkdownTest extends TestCase
         ));
 
         $this->assertStringContainsString("use Illuminate\\Database\\Eloquent\\Model;\nuse Illuminate\\Mail\\Markdown;\nuse Illuminate\\Support\\ServiceProvider;", $patched);
-        $this->assertMatchesRegularExpression('/Markdown::withSecuredEncoding\(\);\n        Model::preventLazyLoading\(\);/', $patched);
+        $this->assertMatchesRegularExpression('/Markdown::withSecuredEncoding\(\);\n\n        Model::preventLazyLoading\(\);/', $patched);
         $this->assertValidPhp($patched);
     }
 
