@@ -179,7 +179,18 @@
                 $footerContact = $hasSettings ? setting('footer_contact') : null;
                 $socials = $hasSettings ? array_filter(setting_array('socials') ?: []) : [];
                 $footerCopyright = $hasSettings ? setting('footer_copyright') : null;
-                $footerLinks = $hasSettings ? array_filter(setting_array('footer_links') ?: []) : [];
+                $footerLinks = $hasSettings ? setting_array('footer_links') ?: [] : [];
+
+                // An empty line in footer_links starts a new row
+                $footerRows = [[]];
+                foreach ($footerLinks as $label => $url) {
+                    if ($url) {
+                        $footerRows[array_key_last($footerRows)][$label] = $url;
+                    } elseif (is_int($label)) {
+                        $footerRows[] = [];
+                    }
+                }
+                $footerRows = array_filter($footerRows);
             @endphp
             <div class="main-width">
                 <strong class="footer-name">{{ config('app.name') }}</strong>
@@ -210,15 +221,24 @@
                         </div>
                     @endif
                 </div>
-                @if ($footerCopyright || $footerLinks)
+                @if ($footerCopyright || $footerRows)
                     <div class="footer-columns footer-fine">
                         <div>{!! nl2br(e($footerCopyright)) !!}</div>
-                        @if ($footerLinks)
-                            <ul class="footer-links">
-                                @foreach ($footerLinks as $label => $url)
-                                    <li><a href="{{ $url }}">{{ $label }}</a></li>
+                        @if ($footerRows)
+                            <div class="footer-rows">
+                                @foreach ($footerRows as $footerRow)
+                                    <ul class="footer-links">
+                                        @foreach ($footerRow as $label => $url)
+                                            {{-- A line without a colon has a number for a label and is plain text. Another site opens beside this one. --}}
+                                            @if (is_int($label) && ! preg_match('~^(https?:|/|#)~i', $url))
+                                                <li>{{ $url }}</li>
+                                            @else
+                                                <li><a href="{{ $url }}"{!! preg_match('~^https?://~i', $url) ? ' target="_blank" rel="noopener"' : '' !!}>{{ $label }}</a></li>
+                                            @endif
+                                        @endforeach
+                                    </ul>
                                 @endforeach
-                            </ul>
+                            </div>
                         @endif
                     </div>
                 @endif

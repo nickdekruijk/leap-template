@@ -5,6 +5,32 @@ All notable changes to `nickdekruijk/leap-template` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.3] - 2026-12-23
+
+Four small things in the row of links at the bottom of the footer, the `footer_links`
+setting. An existing site gets them by running `leap:template` again for
+`resources/views/layouts/app.blade.php` and `resources/css/template.scss`, or by copying
+everything about `footerRows` and the `.footer-rows` and `.footer-links` rules by hand.
+
+### Added
+
+- **An empty line in `footer_links` starts a new row.** It used to be ignored. The rows sit
+  right under each other, on the right on a wide screen and on the left on a phone. A
+  setting without empty lines gives one row, as before.
+
+### Changed
+
+- **A footer link to another site opens in a new tab.** An address that starts with
+  `http://` or `https://` gets `target="_blank" rel="noopener"`, like the social links
+  above it. A path on the site itself still opens in the same tab.
+
+### Fixed
+
+- **The footer links did not wrap.** On a phone a third or a longer link squeezed the
+  others, because the row had to stay on one line. It now continues on the next line.
+- **A line without a colon became a link with the text "0".** `footer_links` takes
+  `label:url` per line, and a line with only a text has no url. It is now shown as that text.
+
 ## [2.8.2] - 2026-12-22
 
 What an existing site does:
