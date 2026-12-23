@@ -196,7 +196,14 @@
                 <strong class="footer-name">{{ config('app.name') }}</strong>
                 <div class="footer-columns">
                     @if ($footerContact)
-                        <div>{!! preg_replace('/([\w.+-]+@[\w-]+\.[\w.-]+)/', '<a href="mailto:$1">$1</a>', nl2br(e($footerContact))) !!}</div>
+                        {{-- A line "label:https://..." becomes a link that opens beside this site, and an e-mail address a mailto link --}}
+                        <div>{!! nl2br(preg_replace([
+                            '~^(.+?)[ \t]*:[ \t]*(https?://\S+)[ \t\r]*$~mi',
+                            '~<a .*?</a>(*SKIP)(*F)|[\w.+-]+@[\w-]+\.[\w.-]+~',
+                        ], [
+                            '<a href="$2" target="_blank" rel="noopener">$1</a>',
+                            '<a href="mailto:$0">$0</a>',
+                        ], e($footerContact))) !!}</div>
                     @endif
                     <div>
                         <strong>@lang('Go straight to')</strong>

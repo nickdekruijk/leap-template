@@ -270,7 +270,7 @@ class PageSeeder extends Seeder
                 ],
                 'footer_contact' => [
                     'value' => "Voorbeeldstraat 1\n1234 AB Amsterdam\ninfo@example.com",
-                    'description' => 'Adres/contactgegevens in de footer',
+                    'description' => 'Adres/contactgegevens in de footer. Een regel "tekst:https://..." wordt een link',
                 ],
                 'socials' => [
                     'value' => "instagram:https://instagram.com\nlinkedin:https://linkedin.com\nfacebook:https://facebook.com",

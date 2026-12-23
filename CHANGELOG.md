@@ -5,6 +5,21 @@ All notable changes to `nickdekruijk/leap-template` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.4] - 2026-12-23
+
+An existing site gets this by running `leap:template` again for
+`resources/views/layouts/app.blade.php`, or by copying the `$footerContact` block by hand.
+Look at the footer afterwards if `footer_contact` already has a line like
+`Website: https://example.com`: it now shows "Website" as a link.
+
+### Added
+
+- **A link in the address block of the footer.** A line `label:https://example.com` in the
+  `footer_contact` setting becomes a link that opens in a new tab, written the same way as
+  in `footer_links`. Only an address with `http://` or `https://` counts, so a line like
+  `Tel: 030 123 45 67` stays text. HTML is still escaped, and an e-mail address still
+  becomes a mailto link.
+
 ## [2.8.3] - 2026-12-23
 
 Four small things in the row of links at the bottom of the footer, the `footer_links`
